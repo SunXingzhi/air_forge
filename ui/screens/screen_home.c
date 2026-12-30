@@ -49,9 +49,9 @@ static void home_refresh(lv_obj_t *root) {
 		lv_label_set_text(ctx->voc_after, buf);
 		lv_label_set_text(ctx->voc_unit, ui_voc_unit_name());
 	} else {
-		lv_label_set_text(ctx->voc_before, "---");
-		lv_label_set_text(ctx->voc_after, "---");
-		lv_label_set_text(ctx->voc_unit, "预热");
+		lv_label_set_text(ctx->voc_before, "0.0");
+		lv_label_set_text(ctx->voc_after, "0.0");
+		lv_label_set_text(ctx->voc_unit, ui_voc_unit_name());
 	}
 
 	snprintf(buf, sizeof(buf), "%d%%", ui_efficiency_pct());

@@ -11,8 +11,9 @@
 
 static const char *TAG = "GP2Y1014";
 
-/* 规格书要求点灯后 280 µs 采样；这一段必须是精确短延时，不能用 vTaskDelay */
-#define GP2Y1014_SAMPLE_DELAY_US 280
+/* 规格书要求点灯后 280 µs 采样；本板 Vo 经 R24/R22/C9 低通（τ≈0.69 ms），
+   280 µs 时只建立约 33%，故等 3 ms 后采样（达到稳态的 98% 以上） */
+#define GP2Y1014_SAMPLE_DELAY_US 3000
 
 /* 标定参数：初始化默认值来自规格书典型值，运行期由 gp2y1014_set_calibration() 覆盖 */
 static float s_zero_mv = GP2Y1014_DEFAULT_ZERO_MV;
@@ -64,7 +65,7 @@ esp_err_t gp2y1014_init(void)
 
 	s_init_us = esp_timer_get_time();
 	s_initialized = true;
-	ESP_LOGI(TAG, "init ok: LED=GPIO%d, Vo=GPIO%d (2:1 divider)",
+	ESP_LOGI(TAG, "init ok: LED=GPIO%d, Vo=GPIO%d (divider 32k/22k)",
 	         BSP_PM_LED_GPIO, BSP_PM_ADC_GPIO);
 	return ESP_OK;
 }
@@ -97,7 +98,7 @@ esp_err_t gp2y1014_read(gp2y1014_sample_t *out)
 
 	adc_frontend_sample_t adc = {0};
 
-	/* 状态迁移：LED 熄灭 → 点亮 → 固定 280 µs 等待散射光建立 → ADC 采样 → 熄灭 */
+	/* 状态迁移：LED 点亮 → 等待 3 ms（绕过 Vo 的 RC 滤波）→ ADC 采样 → LED 熄灭 */
 	gpio_set_level(BSP_PM_LED_GPIO, BSP_PM_LED_ON_LEVEL);
 	esp_rom_delay_us(GP2Y1014_SAMPLE_DELAY_US);
 	esp_err_t err = adc_frontend_read((adc_channel_t)BSP_PM_ADC_CHANNEL, &adc);

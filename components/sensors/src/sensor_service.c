@@ -52,7 +52,7 @@ static void sensor_publish(const sensor_snapshot_t *next)
  *
  * 每 10 ms 触发一次 GP2Y LED 脉冲采样并累加；每 1 s 汇总一次 PM 均值、
  * 读取一次 MS1100，然后发布快照。任务优先级高于 UI，但单次循环内的
- * 阻塞（GP2Y 280 µs 忙等、ADC 转换、MS1100 约 16 ms 滤波）都在一个
+ * 阻塞（GP2Y 3 ms 忙等、ADC 转换、MS1100 约 16 ms 滤波）都在一个
  * 10 ms 周期预算之外，允许在 1 s 边界短暂拉长，不触发看门狗。
  *
  * @param arg 未使用。
@@ -184,6 +184,8 @@ esp_err_t sensor_service_start(void)
 	s_pm_ok = (pm_err == ESP_OK);
 	if (!s_pm_ok) {
 		ESP_LOGE(TAG, "gp2y1014 init failed: %s", esp_err_to_name(pm_err));
+	} else {
+		gp2y1014_set_calibration(BSP_PM_CALIB_ZERO_MV, BSP_PM_CALIB_K_MV_PER_100UG);
 	}
 
 	esp_err_t voc_err = ms1100_init();

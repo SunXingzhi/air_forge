@@ -65,6 +65,10 @@ extern ui_state_t g_ui;
 void ui_state_init(void);
 void ui_state_tick(void);
 
+/* 业务层写入最新传感器读数；无效或未收到返回时 UI 显示 0 */
+void ui_state_set_sensor(bool pm_valid, float pm_ug_m3, bool voc_valid,
+			 float voc_ppm);
+
 const char *ui_fan_name(ui_fan_t fan);
 int ui_fan_effective(void);
 int ui_efficiency_pct(void);

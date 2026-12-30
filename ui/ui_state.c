@@ -5,31 +5,12 @@
 
 #include "ui_state.h"
 
+#include <math.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
 ui_state_t g_ui;
-
-static uint32_t rng_state = 0x12345678u;
-
-static uint32_t rng_next(void) {
-	rng_state = rng_state * 1664525u + 1013904223u;
-	return rng_state;
-}
-
-static int fan_effect_pct(int level) {
-	switch (level) {
-		case UI_FAN_LOW:
-			return 35;
-		case UI_FAN_MID:
-			return 60;
-		case UI_FAN_HIGH:
-			return 80;
-		default:
-			return 0;
-	}
-}
 
 void ui_state_init(void) {
 	memset(&g_ui, 0, sizeof(g_ui));
@@ -41,31 +22,40 @@ void ui_state_init(void) {
 	g_ui.filter_pct[UI_FILTER_CARBON_A] = 31;
 	g_ui.filter_pct[UI_FILTER_CARBON_B] = 12;
 
-	g_ui.pm_ok = true;
+	/* 传感器数据未收到前保持 0，由 ui_state_set_sensor() 写入真实读数 */
+	g_ui.pm_ok = false;
 	g_ui.voc_ok = false;
-	g_ui.warmup_sec = 8;
+	g_ui.warmup_sec = 0;
 
-	g_ui.pm_before = 35.0f;
-	g_ui.pm_after = 35.0f;
-	g_ui.voc_before = 1.20f;
-	g_ui.voc_after = 1.20f;
+	g_ui.pm_before = 0.0f;
+	g_ui.pm_after = 0.0f;
+	g_ui.voc_before = 0.0f;
+	g_ui.voc_after = 0.0f;
 
 	g_ui.brightness = 1;
 	g_ui.screen_off_sec = 60;
 	g_ui.voc_unit = 0;
 	g_ui.theme_stone = true;
 
-	/* sim: 预填一段 60s 历史，让数据页首次打开就有趋势可看 */
-	static const float wave[12] = {33.0f, 34.0f, 35.0f, 36.0f,
-				       37.0f, 36.0f, 35.0f, 34.0f,
-				       33.0f, 32.0f, 31.0f, 32.0f};
-	for (uint8_t i = 0; i < UI_HISTORY_LEN; i++) {
-		float before = wave[i % 12u];
-		g_ui.hist_before[i] = before;
-		g_ui.hist_after[i] = before * 0.45f + (float)(i % 2u);
-	}
 	g_ui.hist_len = UI_HISTORY_LEN;
 	g_ui.hist_pos = 0;
+}
+
+void ui_state_set_sensor(bool pm_valid, float pm_ug_m3, bool voc_valid,
+			 float voc_ppm) {
+	bool pm_ok = pm_valid && isfinite(pm_ug_m3) && pm_ug_m3 >= 0.0f;
+	bool voc_ok = voc_valid && isfinite(voc_ppm) && voc_ppm >= 0.0f;
+
+	float pm = pm_ok ? pm_ug_m3 : 0.0f;
+	float voc = voc_ok ? voc_ppm : 0.0f;
+
+	g_ui.pm_ok = pm_ok;
+	g_ui.voc_ok = voc_ok;
+	/* 当前硬件只有单套传感器，处理前/处理后均显示同一路传感器读数 */
+	g_ui.pm_before = pm;
+	g_ui.pm_after = pm;
+	g_ui.voc_before = voc;
+	g_ui.voc_after = voc;
 }
 
 const char *ui_fan_name(ui_fan_t fan) {
@@ -148,27 +138,6 @@ void ui_state_tick(void) {
 	int level = ui_fan_effective();
 	if (level != UI_FAN_STOP) {
 		g_ui.total_sec++;
-	}
-
-	if (g_ui.warmup_sec > 0) {
-		g_ui.warmup_sec--;
-	}
-	g_ui.voc_ok = (g_ui.warmup_sec == 0);
-
-	float before_target = 30.0f + (float)(rng_next() % 16u);
-	g_ui.pm_before = g_ui.pm_before * 0.9f + before_target * 0.1f;
-
-	int eff = fan_effect_pct(level);
-	float after_target = g_ui.pm_before * (float)(100 - eff) / 100.0f;
-	after_target += (float)(rng_next() % 3u);
-	g_ui.pm_after = g_ui.pm_after * 0.8f + after_target * 0.2f;
-
-	if (g_ui.voc_ok) {
-		float voc_target = 1.0f + (float)(rng_next() % 60u) / 100.0f;
-		g_ui.voc_before = g_ui.voc_before * 0.9f + voc_target * 0.1f;
-		g_ui.voc_after = g_ui.voc_before * (float)(100 - eff) / 100.0f;
-	} else {
-		g_ui.voc_after = g_ui.voc_before;
 	}
 
 	history_push(g_ui.pm_before, g_ui.pm_after);

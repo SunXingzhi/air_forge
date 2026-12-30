@@ -71,8 +71,8 @@ static void data_refresh(lv_obj_t * root)
         lv_label_set_text(ctx->voc_a, buf);
     }
     else {
-        lv_label_set_text(ctx->voc_b, "---");
-        lv_label_set_text(ctx->voc_a, "---");
+        lv_label_set_text(ctx->voc_b, "0.0");
+        lv_label_set_text(ctx->voc_a, "0.0");
     }
 
     snprintf(buf, sizeof(buf), "效率 %d%%", ui_efficiency_pct());
